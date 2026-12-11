@@ -12,9 +12,18 @@ export function TrustHistory({ history }: { history: TrustOut[] }) {
   const points = [...history].reverse();
   if (points.length === 0) return <p className="text-sm text-muted-foreground">No trust score computed yet.</p>;
 
-  const x = (i: number) => (points.length === 1 ? W / 2 : PAD_LEFT + (i * (W - PAD_LEFT - PAD)) / (points.length - 1));
+  const withChange = points.map((p, i) => {
+    const prev = i > 0 ? points[i - 1].score : null;
+    return {
+      ...p,
+      changed: prev !== null && p.score !== prev,
+      delta: prev !== null ? p.score - prev : null,
+    };
+  });
+
+  const x = (i: number) => (withChange.length === 1 ? W / 2 : PAD_LEFT + (i * (W - PAD_LEFT - PAD)) / (withChange.length - 1));
   const y = (score: number) => H - PAD - ((score - TRUST_MIN) / (TRUST_MAX - TRUST_MIN)) * (H - 2 * PAD);
-  const path = points.map((p, i) => `${i ? "L" : "M"} ${x(i)} ${y(p.score)}`).join(" ");
+  const path = withChange.map((p, i) => `${i ? "L" : "M"} ${x(i)} ${y(p.score)}`).join(" ");
 
   return (
     <div className="flex flex-col gap-3">
@@ -26,19 +35,38 @@ export function TrustHistory({ history }: { history: TrustOut[] }) {
           </g>
         ))}
         <path d={path} fill="none" stroke="var(--muted-foreground)" strokeWidth={1.5} />
-        {points.map((p, i) => (
+        {withChange.map((p, i) => (
           <g key={i}>
-            <circle cx={x(i)} cy={y(p.score)} r={4.5} fill={bandColor(p.band)}>
-              <title>{`${p.score} (${p.band}) ${p.computed_at ? formatAbsolute(p.computed_at) : ""}`}</title>
+            <circle
+              cx={x(i)}
+              cy={y(p.score)}
+              r={p.changed ? 5 : 4.5}
+              fill={bandColor(p.band)}
+              stroke={p.changed ? "var(--foreground)" : "none"}
+              strokeWidth={p.changed ? 1.5 : 0}
+            >
+              <title>
+                {`${p.score} (${p.band})${p.changed ? `, changed ${p.delta > 0 ? "+" : ""}${p.delta}` : ""} ${
+                  p.computed_at ? formatAbsolute(p.computed_at) : ""
+                }`}
+              </title>
             </circle>
             <text x={x(i)} y={y(p.score) - 9} fontSize={10} textAnchor="middle" fill="var(--foreground)">{p.score}</text>
           </g>
         ))}
       </svg>
       <ol className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {points.map((p, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-foreground">{p.score}</span>
+        {withChange.map((p, i) => (
+          <li key={i} className={`flex flex-wrap items-center gap-2 ${p.changed ? "text-foreground" : "text-muted-foreground"}`}>
+            <span className="font-mono">{p.score}</span>
+            {p.delta != null && (
+              <span
+                className="text-xs font-mono"
+                style={{ color: p.delta > 0 ? "var(--status-ok)" : p.delta < 0 ? "var(--status-divergence)" : "var(--muted-foreground)" }}
+              >
+                {p.delta > 0 ? "+" : ""}{p.delta}
+              </span>
+            )}
             <span className="capitalize" style={{ color: bandColor(p.band) }}>{p.band}</span>
             <span>{describeTrigger(p.trigger_run_id)}</span>
             {p.components.seeded && <SimulatedBadge label="seeded" />}
