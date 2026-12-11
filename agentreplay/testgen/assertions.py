@@ -7,7 +7,6 @@ import os
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Optional
 
-from ..regression.outcome import is_infrastructure_error
 from ..replay.store import RecordedRun
 
 DEFAULT_SEMANTIC_JUDGE_MODEL = "claude-sonnet-4-6"
@@ -352,6 +351,8 @@ def run_assertion_spec(
     `test_template.py`'s rendered tests and the N-trial regression runner so
     both judge a spec identically.
     """
+    from ..regression.outcome import is_infrastructure_error
+
     if exception is not None and is_infrastructure_error(exception):
         raise exception
     if not spec:
